@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VisualG Web</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Consolas','Courier New',monospace; background:#1a1a2e; color:#e0e0e0; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    #toolbar { background:#16213e; padding:6px 12px; display:flex; gap:6px; align-items:center; border-bottom:2px solid #0f3460; flex-shrink:0; }
+    .app-title { color:#e94560; font-weight:bold; font-size:15px; margin-right:6px; letter-spacing:1px; }
+    .sep { color:#0f3460; margin:0 2px; }
+    .btn { background:#0f3460; color:#e0e0e0; border:1px solid #1a4a7a; padding:5px 12px; border-radius:4px; cursor:pointer; font-size:13px; font-family:inherit; }
+    .btn:hover { background:#1a4a7a; }
+    .btn:disabled { opacity:.4; cursor:default; }
+    .btn-run  { background:#1a5c2a; border-color:#2a7a3a; color:#90ee90; font-weight:bold; }
+    .btn-run:hover  { background:#2a7a3a; }
+    .btn-stop { background:#5c1a1a; border-color:#7a2a2a; color:#ffaaaa; }
+    .btn-stop:hover { background:#7a2a2a; }
+    #main { display:flex; flex:1; overflow:hidden; }
+    #editor-pane { flex:1; display:flex; flex-direction:column; border-right:2px solid #0f3460; min-width:0; }
+    .pane-label { background:#16213e; padding:3px 10px; font-size:11px; color:#7090b0; border-bottom:1px solid #0f3460; flex-shrink:0; }
+    .CodeMirror { flex:1; height:100%; font-size:14px; font-family:'Consolas','Courier New',monospace; background:#0d1117; color:#c9d1d9; }
+    .CodeMirror-scroll { height:100%; }
+    .cm-keyword  { color:#ff7b72!important; font-weight:bold; }
+    .cm-type     { color:#79c0ff!important; }
+    .cm-builtin  { color:#d2a8ff!important; }
+    .cm-atom     { color:#ffa657!important; }
+    .cm-string   { color:#a5d6ff!important; }
+    .cm-number   { color:#79c0ff!important; }
+    .cm-comment  { color:#8b949e!important; font-style:italic; }
+    .cm-variable { color:#c9d1d9!important; }
+    .cm-operator { color:#ff7b72!important; }
+    .CodeMirror-gutters { background:#0d1117; border-right:1px solid #21262d; }
+    .CodeMirror-linenumber { color:#484f58; }
+    .CodeMirror-cursor { border-left:2px solid #c9d1d9; }
+    .CodeMirror-selected { background:#1f3a5a!important; }
+    .CodeMirror-activeline-background { background:#161b22; }
+    #console-pane { width:44%; display:flex; flex-direction:column; min-width:300px; }
+    #console-output { flex:1; background:#0d1117; color:#c9d1d9; font-size:14px; padding:10px 12px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
+    .out-normal { color:#c9d1d9; }
+    .out-input  { color:#7ee787; }
+    .out-error  { color:#ff7b72; }
+    .out-info   { color:#8b949e; font-style:italic; }
+    #input-area { display:flex; align-items:center; background:#161b22; border-top:1px solid #21262d; padding:6px 10px; flex-shrink:0; }
+    #input-prompt { color:#7ee787; margin-right:8px; font-size:16px; font-weight:bold; }
+    #console-input { flex:1; background:transparent; border:none; color:#7ee787; font-family:'Consolas','Courier New',monospace; font-size:14px; outline:none; }
+    #console-input::placeholder { color:#484f58; }
+    #status-bar { background:#16213e; padding:3px 12px; font-size:11px; color:#7090b0; border-top:1px solid #0f3460; display:flex; justify-content:space-between; flex-shrink:0; }
+    #status-msg.run { color:#ffa657; }
+    input[type=file] { display:none; }
+  </style>
+</head>
+<body>
+<div id="toolbar">
+  <span class="app-title">VisualG Web</span>
+  <span class="sep">|</span>
+  <button class="btn btn-run" id="btn-run">&#9654; Executar (F9)</button>
+  <button class="btn btn-stop" id="btn-stop" disabled>&#9632; Parar</button>
+  <span class="sep">|</span>
+  <button class="btn" id="btn-new">Novo</button>
+  <button class="btn" id="btn-open">Abrir .alg</button>
+  <button class="btn" id="btn-save">Salvar .alg</button>
+  <span class="sep">|</span>
+  <button class="btn" id="btn-clear">Limpar Console</button>
+  <input type="file" id="file-input" accept=".alg,.txt">
+</div>
+<div id="main">
+  <div id="editor-pane">
+    <div class="pane-label">Algoritmo</div>
+    <textarea id="editor"></textarea>
+  </div>
+  <div id="console-pane">
+    <div class="pane-label">Console de Saída</div>
+    <div id="console-output"></div>
+    <div id="input-area">
+      <span id="input-prompt">›</span>
+      <input type="text" id="console-input" placeholder="Aguardando execução..." autocomplete="off" spellcheck="false" disabled>
+    </div>
+  </div>
+</div>
+<div id="status-bar">
+  <span id="status-msg">Pronto</span>
+  <span>VisualG Web — compatível com Curso em Vídeo Prof. Guanabara</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script>
+// ═══════════════ LEXER ═══════════════
+const TT = {
+  ALGORITMO:'ALGORITMO', VAR:'VAR', INICIO:'INICIO', FIMALGORITMO:'FIMALGORITMO',
+  SE:'SE', ENTAO:'ENTAO', SENAO:'SENAO', FIMSE:'FIMSE',
+  ENQUANTO:'ENQUANTO', FACA:'FACA', FIMENQUANTO:'FIMENQUANTO',
+  PARA:'PARA', DE:'DE', ATE:'ATE', PASSO:'PASSO', FIMPARA:'FIMPARA',
+  REPITA:'REPITA',
+  ESCOLHA:'ESCOLHA', CASO:'CASO', FIMESCOLHA:'FIMESCOLHA', CONTRARIO:'CONTRARIO',
+  FUNCAO:'FUNCAO', PROCEDIMENTO:'PROCEDIMENTO', RETORNE:'RETORNE',
+  FIMFUNCAO:'FIMFUNCAO', FIMPROCEDIMENTO:'FIMPROCEDIMENTO',
+  ESCREVA:'ESCREVA', ESCREVAL:'ESCREVAL', LEIA:'LEIA',
+  INTEIRO:'INTEIRO', REAL:'REAL', CARACTERE:'CARACTERE', LOGICO:'LOGICO', VETOR:'VETOR',
+  VERDADEIRO:'VERDADEIRO', FALSO:'FALSO',
+  E:'E', OU:'OU', NAO:'NAO', DIV:'DIV', MOD:'MOD',
+  PLUS:'PLUS', MINUS:'MINUS', MULT:'MULT', DIVOP:'DIVOP', POW:'POW',
+  ASSIGN:'ASSIGN', EQ:'EQ', NEQ:'NEQ', LT:'LT', GT:'GT', LTE:'LTE', GTE:'GTE',
+  LPAREN:'LPAREN', RPAREN:'RPAREN', LBRACKET:'LBRACKET', RBRACKET:'RBRACKET',
+  COMMA:'COMMA', COLON:'COLON', DOTDOT:'DOTDOT',
+  NUM:'NUM', STR:'STR', ID:'ID', EOF:'EOF',
+};
+
+const KW = new Map([
+  ['algoritmo',TT.ALGORITMO],['var',TT.VAR],['inicio',TT.INICIO],
+  ['fimalgoritmo',TT.FIMALGORITMO],
+  ['se',TT.SE],['entao',TT.ENTAO],['senao',TT.SENAO],['fimse',TT.FIMSE],
+  ['enquanto',TT.ENQUANTO],['faca',TT.FACA],['faça',TT.FACA],
+  ['fimenquanto',TT.FIMENQUANTO],
+  ['para',TT.PARA],['de',TT.DE],['ate',TT.ATE],['até',TT.ATE],
+  ['ate_que',TT.ATE],['até_que',TT.ATE],
+  ['passo',TT.PASSO],['fimpara',TT.FIMPARA],
+  ['repita',TT.REPITA],
+  ['escolha',TT.ESCOLHA],['caso',TT.CASO],
+  ['fimescolha',TT.FIMESCOLHA],['contrario',TT.CONTRARIO],['contrário',TT.CONTRARIO],
+  ['funcao',TT.FUNCAO],['função',TT.FUNCAO],
+  ['procedimento',TT.PROCEDIMENTO],
+  ['retorne',TT.RETORNE],['retornar',TT.RETORNE],
+  ['fimfuncao',TT.FIMFUNCAO],['fimfunção',TT.FIMFUNCAO],
+  ['fimprocedimento',TT.FIMPROCEDIMENTO],
+  ['escreva',TT.ESCREVA],['escreval',TT.ESCREVAL],['leia',TT.LEIA],
+  ['inteiro',TT.INTEIRO],['real',TT.REAL],['caractere',TT.CARACTERE],
+  ['logico',TT.LOGICO],['lógico',TT.LOGICO],['vetor',TT.VETOR],
+  ['verdadeiro',TT.VERDADEIRO],['falso',TT.FALSO],
+  ['e',TT.E],['ou',TT.OU],['nao',TT.NAO],['não',TT.NAO],
+  ['div',TT.DIV],['mod',TT.MOD],
+]);
+
+class Token { constructor(t,v,l){this.type=t;this.value=v;this.line=l;} }
+
+class Lexer {
+  constructor(src){ this.src=src; this.pos=0; this.line=1; }
+  peek(o=0){ return this.src[this.pos+o]||''; }
+  adv(){ const c=this.src[this.pos++]; if(c==='\n') this.line++; return c; }
+  skip(){
+    while(this.pos<this.src.length){
+      const c=this.peek();
+      if(c===' '||c==='\t'||c==='\r'||c==='\n') this.adv();
+      else if(c==='/'&&this.peek(1)==='/') while(this.pos<this.src.length&&this.peek()!=='\n') this.adv();
+      else if(c==='{'){ this.adv(); while(this.pos<this.src.length&&this.peek()!=='}') this.adv(); if(this.pos<this.src.length) this.adv(); }
+      else break;
+    }
+  }
+  readNum(){
+    const l=this.line; let s='';
+    while(/[0-9]/.test(this.peek())) s+=this.adv();
+    if(this.peek()===','&&/[0-9]/.test(this.peek(1))){ s+='.'; this.adv(); while(/[0-9]/.test(this.peek())) s+=this.adv(); }
+    else if(this.peek()==='.'&&this.peek(1)!=='.'&&/[0-9]/.test(this.peek(1))){ s+=this.adv(); while(/[0-9]/.test(this.peek())) s+=this.adv(); }
+    return new Token(TT.NUM, parseFloat(s), l);
+  }
+  readStr(){
+    const l=this.line; this.adv(); let s='';
+    while(this.pos<this.src.length&&this.peek()!=='"'){
+      if(this.peek()==='\\'){this.adv();const e=this.adv();if(e==='n')s+='\n';else if(e==='t')s+='\t';else s+=e;}
+      else s+=this.adv();
+    }
+    if(this.peek()==='"') this.adv();
+    return new Token(TT.STR,s,l);
+  }
+  readId(){
+    const l=this.line; let s='';
+    while(this.pos<this.src.length&&/[a-zA-ZÀ-ÿ0-9_]/.test(this.peek())) s+=this.adv();
+    const kw=KW.get(s.toLowerCase());
+    return new Token(kw||TT.ID, s, l);
+  }
+  tokenize(){
+    const toks=[];
+    while(this.pos<this.src.length){
+      this.skip(); if(this.pos>=this.src.length) break;
+      const c=this.peek(), l=this.line;
+      if(/[0-9]/.test(c)) toks.push(this.readNum());
+      else if(c==='"') toks.push(this.readStr());
+      else if(/[a-zA-ZÀ-ÿ_]/.test(c)) toks.push(this.readId());
+      else if(c==='<'){
+        this.adv();
+        if(this.peek()==='-'){this.adv();toks.push(new Token(TT.ASSIGN,'<-',l));}
+        else if(this.peek()==='>'){ this.adv();toks.push(new Token(TT.NEQ,'<>',l));}
+        else if(this.peek()==='='){ this.adv();toks.push(new Token(TT.LTE,'<=',l));}
+        else toks.push(new Token(TT.LT,'<',l));
+      }
+      else if(c==='>'){this.adv();if(this.peek()==='='){this.adv();toks.push(new Token(TT.GTE,'>=',l));}else toks.push(new Token(TT.GT,'>',l));}
+      else if(c==='.'){this.adv();if(this.peek()==='.'){this.adv();toks.push(new Token(TT.DOTDOT,'..',l));}}
+      else if(c==='='){this.adv();toks.push(new Token(TT.EQ,'=',l));}
+      else if(c==='+'){this.adv();toks.push(new Token(TT.PLUS,'+',l));}
+      else if(c==='-'){this.adv();toks.push(new Token(TT.MINUS,'-',l));}
+      else if(c==='*'){this.adv();toks.push(new Token(TT.MULT,'*',l));}
+      else if(c==='/'){this.adv();toks.push(new Token(TT.DIVOP,'/',l));}
+      else if(c==='^'){this.adv();toks.push(new Token(TT.POW,'^',l));}
+      else if(c==='('){this.adv();toks.push(new Token(TT.LPAREN,'(',l));}
+      else if(c===')'){this.adv();toks.push(new Token(TT.RPAREN,')',l));}
+      else if(c==='['){this.adv();toks.push(new Token(TT.LBRACKET,'[',l));}
+      else if(c===']'){this.adv();toks.push(new Token(TT.RBRACKET,']',l));}
+      else if(c===','){this.adv();toks.push(new Token(TT.COMMA,',',l));}
+      else if(c===':'){this.adv();toks.push(new Token(TT.COLON,':',l));}
+      else if(c==='%'){this.adv();toks.push(new Token(TT.MOD,'%',l));}
+      else this.adv();
+    }
+    toks.push(new Token(TT.EOF,null,this.line));
+    return toks;
+  }
+}
+
+// ═══════════════ AST ═══════════════
+class Program      { constructor(n,v,f,b){this.name=n;this.vars=v;this.funcs=f;this.body=b;} }
+class VarDecl      { constructor(n,t){this.names=n;this.type=t;} }
+class VecDecl      { constructor(n,dims,et){this.names=n;this.dims=dims;this.elemType=et;} }
+class SubDecl      { constructor(n,p,rt,b){this.name=n;this.params=p;this.returnType=rt;this.body=b;} }
+// params: [{name, type, byRef}]
+class Assign       { constructor(n,idxs,e,l){this.name=n;this.idxs=idxs;this.expr=e;this.line=l;} }
+class Escreva      { constructor(items,nl){this.items=items;this.nl=nl;} }
+class Leia         { constructor(v){this.vars=v;} }
+class Se           { constructor(c,t,e){this.cond=c;this.then=t;this.els=e;} }
+class Enquanto     { constructor(c,b){this.cond=c;this.body=b;} }
+class Para         { constructor(v,f,t,s,b){this.vname=v;this.from=f;this.to=t;this.step=s;this.body=b;} }
+class Repita       { constructor(b,c){this.body=b;this.cond=c;} }
+class Escolha      { constructor(e,cases,def){this.expr=e;this.cases=cases;this.def=def;} }
+class Retorne      { constructor(e){this.expr=e;} }
+class CallStmt     { constructor(n,a){this.name=n;this.args=a;} }
+class BinOp        { constructor(l,o,r){this.left=l;this.op=o;this.right=r;} }
+class Unary        { constructor(o,e){this.op=o;this.expr=e;} }
+class Num          { constructor(v){this.v=v;} }
+class Str          { constructor(v){this.v=v;} }
+class Bool         { constructor(v){this.v=v;} }
+class Var          { constructor(n,l){this.name=n;this.line=l;} }
+class IdxAcc       { constructor(n,idxs,l){this.name=n;this.idxs=idxs;this.line=l;} }
+class CallExpr     { constructor(n,a){this.name=n;this.args=a;} }
+
+// ═══════════════ PARSER ═══════════════
+class Parser {
+  constructor(toks){ this.toks=toks; this.pos=0; }
+  peek(o=0){ return this.toks[this.pos+o]||{type:TT.EOF,value:null,line:0}; }
+  adv(){ return this.toks[this.pos++]; }
+  is(t){ return this.peek().type===t; }
+  eat(t,msg){ if(!this.is(t)){const p=this.peek();throw new Error(`Linha ${p.line}: Esperado "${msg}", encontrado "${p.value??p.type}"`);} return this.adv(); }
+
+  parseProgram(){
+    this.eat(TT.ALGORITMO,'algoritmo');
+    let name='SeuAlgoritmo';
+    if(this.is(TT.STR)) name=this.adv().value;
+    const vars=this.parseVars();
+    const funcs=this.parseFuncs();
+    this.eat(TT.INICIO,'inicio');
+    const body=this.parseBody();
+    this.eat(TT.FIMALGORITMO,'fimalgoritmo');
+    return new Program(name,vars,funcs,body);
+  }
+
+  parseVars(){
+    const vars=[];
+    if(!this.is(TT.VAR)) return vars;
+    this.adv();
+    while(!this.is(TT.INICIO)&&!this.is(TT.FUNCAO)&&!this.is(TT.PROCEDIMENTO)&&!this.is(TT.EOF)){
+      if(!this.is(TT.ID)){ this.adv(); continue; }
+      const names=[this.eat(TT.ID,'variável').value];
+      while(this.is(TT.COMMA)){this.adv();names.push(this.eat(TT.ID,'variável').value);}
+      this.eat(TT.COLON,':');
+      if(this.is(TT.VETOR)){
+        this.adv(); this.eat(TT.LBRACKET,'[');
+        const dims=[this.parseDim()];
+        while(this.is(TT.COMMA)){this.adv();dims.push(this.parseDim());}
+        this.eat(TT.RBRACKET,']'); this.eat(TT.DE,'de');
+        vars.push(new VecDecl(names,dims,this.parseBaseType()));
+      } else {
+        vars.push(new VarDecl(names,this.parseBaseType()));
+      }
+    }
+    return vars;
+  }
+
+  parseDim(){
+    const lo=this.eat(TT.NUM,'número').value;
+    this.eat(TT.DOTDOT,'..');
+    const hi=this.eat(TT.NUM,'número').value;
+    return [lo,hi];
+  }
+
+  parseBaseType(){
+    if(this.is(TT.INTEIRO)){this.adv();return 'inteiro';}
+    if(this.is(TT.REAL)){this.adv();return 'real';}
+    if(this.is(TT.CARACTERE)){this.adv();return 'caractere';}
+    if(this.is(TT.LOGICO)){this.adv();return 'logico';}
+    const p=this.peek(); throw new Error(`Linha ${p.line}: Tipo inválido "${p.value}"`);
+  }
+
+  parseFuncs(){
+    const funcs=[];
+    while(this.is(TT.FUNCAO)||this.is(TT.PROCEDIMENTO)){
+      const isFun=this.is(TT.FUNCAO); this.adv();
+      const name=this.eat(TT.ID,'nome').value;
+      const params=this.parseParams();
+      let returnType=null;
+      if(isFun){ this.eat(TT.COLON,':'); returnType=this.parseBaseType(); }
+      // optional var section inside function
+      const localVars=this.is(TT.VAR)?this.parseVars():[];
+      this.eat(TT.INICIO,'inicio');
+      const body=this.parseFuncBody();
+      if(isFun) this.eat(TT.FIMFUNCAO,'fimfuncao');
+      else this.eat(TT.FIMPROCEDIMENTO,'fimprocedimento');
+      funcs.push(new SubDecl(name,params,returnType,[...localVars,...body]));
+      // store localVars separately for initialization
+      funcs[funcs.length-1].localVars=localVars;
+      funcs[funcs.length-1].body=body;
+    }
+    return funcs;
+  }
+
+  parseParams(){
+    if(!this.is(TT.LPAREN)) return [];
+    this.adv();
+    const params=[];
+    if(!this.is(TT.RPAREN)){
+      this.parseParamGroup(params);
+      while(this.is(TT.SEMICOLON)||this.is(TT.COMMA)||this.is(TT.ID)||this.is(TT.VAR)){
+        if(this.is(TT.COMMA)||this.is(TT.SEMICOLON)) this.adv();
+        if(this.is(TT.RPAREN)) break;
+        this.parseParamGroup(params);
+      }
+    }
+    this.eat(TT.RPAREN,')');
+    return params;
+  }
+
+  parseParamGroup(params){
+    const byRef=this.is(TT.VAR)?(this.adv(),true):false;
+    const names=[this.eat(TT.ID,'parâmetro').value];
+    while(this.is(TT.COMMA)&&this.peek(1).type===TT.ID&&this.peek(2).type===TT.COMMA||
+          this.is(TT.COMMA)&&this.peek(1).type===TT.ID&&this.peek(2).type===TT.COLON){
+      this.adv(); names.push(this.eat(TT.ID,'parâmetro').value);
+    }
+    // If just one param followed by comma and then another ID+colon pattern, stop
+    // Actually just collect names until colon
+    while(this.is(TT.COMMA)&&this.peek(1).type!==TT.RPAREN){
+      // peek ahead to see if next is name:type or more names
+      if(this.peek(1).type===TT.ID&&this.peek(2).type===TT.COLON){ break; }
+      if(this.peek(1).type===TT.ID){ this.adv(); names.push(this.adv().value); }
+      else break;
+    }
+    this.eat(TT.COLON,':');
+    const type=this.parseBaseType();
+    for(const n of names) params.push({name:n,type,byRef});
+  }
+
+  isBodyEnd(){
+    const t=this.peek().type;
+    return [TT.FIMALGORITMO,TT.FIMSE,TT.SENAO,TT.FIMENQUANTO,TT.FIMPARA,TT.ATE,TT.EOF,
+            TT.CASO,TT.FIMESCOLHA,TT.CONTRARIO,TT.FIMFUNCAO,TT.FIMPROCEDIMENTO].includes(t);
+  }
+
+  parseFuncBody(){ return this.parseBody(); }
+  parseBody(){ const s=[]; while(!this.isBodyEnd()){const st=this.parseStmt();if(st)s.push(st);} return s; }
+
+  parseStmt(){
+    switch(this.peek().type){
+      case TT.ESCREVA:      return this.parseEscreva(false);
+      case TT.ESCREVAL:     return this.parseEscreva(true);
+      case TT.LEIA:         return this.parseLeia();
+      case TT.SE:           return this.parseSe();
+      case TT.ENQUANTO:     return this.parseEnquanto();
+      case TT.PARA:         return this.parsePara();
+      case TT.REPITA:       return this.parseRepita();
+      case TT.ESCOLHA:      return this.parseEscolha();
+      case TT.RETORNE:      return this.parseRetorne();
+      case TT.ID:           return this.parseAssignOrCall();
+      default: this.adv(); return null;
+    }
+  }
+
+  parseEscreva(nl){
+    this.adv(); this.eat(TT.LPAREN,'(');
+    const items=[];
+    if(!this.is(TT.RPAREN)){
+      items.push(this.parseEscrevaItem());
+      while(this.is(TT.COMMA)){this.adv();items.push(this.parseEscrevaItem());}
+    }
+    this.eat(TT.RPAREN,')');
+    return new Escreva(items,nl);
+  }
+  parseEscrevaItem(){
+    const expr=this.parseExpr(); let width=null, decimals=null;
+    if(this.is(TT.COLON)){this.adv();if(this.is(TT.NUM))width=this.adv().value;}
+    if(this.is(TT.COLON)){this.adv();if(this.is(TT.NUM))decimals=this.adv().value;}
+    return {expr,width,decimals};
+  }
+
+  parseLeia(){
+    this.adv(); this.eat(TT.LPAREN,'(');
+    const vars=[this.parseLVar()];
+    while(this.is(TT.COMMA)){this.adv();vars.push(this.parseLVar());}
+    this.eat(TT.RPAREN,')');
+    return new Leia(vars);
+  }
+  parseLVar(){
+    const name=this.eat(TT.ID,'variável').value; let idxs=null;
+    if(this.is(TT.LBRACKET)){this.adv();idxs=[this.parseExpr()];while(this.is(TT.COMMA)){this.adv();idxs.push(this.parseExpr());}this.eat(TT.RBRACKET,']');}
+    return {name,idxs};
+  }
+
+  parseSe(){
+    this.adv(); const cond=this.parseExpr(); this.eat(TT.ENTAO,'entao');
+    const then=this.parseBody(); let els=null;
+    if(this.is(TT.SENAO)){this.adv();els=this.parseBody();}
+    this.eat(TT.FIMSE,'fimse'); return new Se(cond,then,els);
+  }
+  parseEnquanto(){
+    this.adv(); const cond=this.parseExpr(); this.eat(TT.FACA,'faca');
+    const body=this.parseBody(); this.eat(TT.FIMENQUANTO,'fimenquanto');
+    return new Enquanto(cond,body);
+  }
+  parsePara(){
+    this.adv(); const vname=this.eat(TT.ID,'variável').value;
+    if(this.is(TT.DE)||this.is(TT.ASSIGN)) this.adv(); else this.eat(TT.DE,'de');
+    const from=this.parseExpr();
+    this.eat(TT.ATE,'ate'); const to=this.parseExpr();
+    let step=new Num(1); if(this.is(TT.PASSO)){this.adv();step=this.parseExpr();}
+    this.eat(TT.FACA,'faca'); const body=this.parseBody(); this.eat(TT.FIMPARA,'fimpara');
+    return new Para(vname,from,to,step,body);
+  }
+  parseRepita(){
+    this.adv(); const body=this.parseBody(); this.eat(TT.ATE,'ate/ate_que');
+    return new Repita(body,this.parseExpr());
+  }
+  parseEscolha(){
+    this.adv(); const expr=this.parseExpr();
+    if(this.is(TT.FACA)) this.adv(); // faca é opcional no escolha
+    const cases=[]; let def=null;
+    while(!this.is(TT.FIMESCOLHA)&&!this.is(TT.EOF)){
+      if(this.is(TT.CASO)){
+        this.adv();
+        const vals=[this.parseCaseVal()];
+        while(this.is(TT.COMMA)){this.adv();vals.push(this.parseCaseVal());}
+        if(this.is(TT.COLON)) this.adv(); cases.push({vals,body:this.parseBody()});
+      } else if(this.is(TT.CONTRARIO)){
+        this.adv(); this.eat(TT.COLON,':'); def=this.parseBody();
+      } else this.adv();
+    }
+    this.eat(TT.FIMESCOLHA,'fimescolha'); return new Escolha(expr,cases,def);
+  }
+  parseCaseVal(){
+    const neg=this.is(TT.MINUS)?(this.adv(),true):false;
+    if(this.is(TT.NUM)){let v=this.adv().value;if(neg)v=-v;if(this.is(TT.DOTDOT)){this.adv();return{lo:v,hi:this.eat(TT.NUM,'número').value};}return{val:v};}
+    if(this.is(TT.STR)) return {val:this.adv().value};
+    return {val:this.adv().value};
+  }
+  parseRetorne(){
+    this.adv();
+    let expr=null;
+    if(this.is(TT.LPAREN)){this.adv();expr=this.parseExpr();this.eat(TT.RPAREN,')');}
+    else if(!this.isBodyEnd()) expr=this.parseExpr();
+    return new Retorne(expr);
+  }
+
+  parseAssignOrCall(){
+    const t=this.adv(); const l=t.line; let idxs=null;
+    if(this.is(TT.LBRACKET)){
+      this.adv(); idxs=[this.parseExpr()];
+      while(this.is(TT.COMMA)){this.adv();idxs.push(this.parseExpr());}
+      this.eat(TT.RBRACKET,']');
+    }
+    if(this.is(TT.ASSIGN)){this.adv();return new Assign(t.value,idxs,this.parseExpr(),l);}
+    if(!idxs&&this.is(TT.LPAREN)){
+      this.adv(); const args=[];
+      if(!this.is(TT.RPAREN)){args.push(this.parseExpr());while(this.is(TT.COMMA)){this.adv();args.push(this.parseExpr());}}
+      this.eat(TT.RPAREN,')'); return new CallStmt(t.value,args);
+    }
+    // chamada de procedimento sem parênteses: LimpaTela
+    if(!idxs) return new CallStmt(t.value,[]);
+    return null;
+  }
+
+  parseExpr(){ return this.parseOr(); }
+  parseOr(){ let l=this.parseAnd(); while(this.is(TT.OU)){this.adv();l=new BinOp(l,'ou',this.parseAnd());} return l; }
+  parseAnd(){ let l=this.parseNot(); while(this.is(TT.E)){this.adv();l=new BinOp(l,'e',this.parseNot());} return l; }
+  parseNot(){ if(this.is(TT.NAO)){this.adv();return new Unary('nao',this.parseNot());} return this.parseCmp(); }
+  parseCmp(){ let l=this.parseAdd(); while([TT.EQ,TT.NEQ,TT.LT,TT.GT,TT.LTE,TT.GTE].includes(this.peek().type)){const op=this.adv().value;l=new BinOp(l,op,this.parseAdd());} return l; }
+  parseAdd(){ let l=this.parseMul(); while(this.is(TT.PLUS)||this.is(TT.MINUS)){const op=this.adv().value;l=new BinOp(l,op,this.parseMul());} return l; }
+  parseMul(){ let l=this.parsePow(); while([TT.MULT,TT.DIVOP,TT.DIV,TT.MOD].includes(this.peek().type)){const op=this.adv().value;l=new BinOp(l,op,this.parsePow());} return l; }
+  parsePow(){ let b=this.parseUnary(); if(this.is(TT.POW)){this.adv();return new BinOp(b,'^',this.parsePow());} return b; }
+  parseUnary(){ if(this.is(TT.MINUS)){this.adv();return new Unary('-',this.parseUnary());} if(this.is(TT.PLUS)){this.adv();return this.parseUnary();} return this.parsePrimary(); }
+  parsePrimary(){
+    const t=this.peek();
+    if(t.type===TT.NUM){this.adv();return new Num(t.value);}
+    if(t.type===TT.STR){this.adv();return new Str(t.value);}
+    if(t.type===TT.VERDADEIRO){this.adv();return new Bool(true);}
+    if(t.type===TT.FALSO){this.adv();return new Bool(false);}
+    if(t.type===TT.LPAREN){this.adv();const e=this.parseExpr();this.eat(TT.RPAREN,')');return e;}
+    if(t.type===TT.ID){
+      this.adv();
+      if(this.is(TT.LPAREN)){
+        this.adv(); const args=[];
+        if(!this.is(TT.RPAREN)){args.push(this.parseExpr());while(this.is(TT.COMMA)){this.adv();args.push(this.parseExpr());}}
+        this.eat(TT.RPAREN,')'); return new CallExpr(t.value,args);
+      }
+      if(this.is(TT.LBRACKET)){
+        this.adv(); const idxs=[this.parseExpr()];
+        while(this.is(TT.COMMA)){this.adv();idxs.push(this.parseExpr());}
+        this.eat(TT.RBRACKET,']'); return new IdxAcc(t.value,idxs,t.line);
+      }
+      return new Var(t.value,t.line);
+    }
+    throw new Error(`Linha ${t.line}: Token inesperado "${t.value??t.type}"`);
+  }
+}
+
+// ═══════════════ TERMINAL ═══════════════
+class Terminal {
+  constructor(outEl,inEl){
+    this.out=outEl; this.inp=inEl; this.resolvers=[];
+    inEl.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        const v=inEl.value; inEl.value='';
+        if(this.resolvers.length){
+          this._w(v+'\n','out-input');
+          this.resolvers.shift()(v);
+          if(!this.resolvers.length) this._wait(false);
+        }
+      }
+    });
+  }
+  _w(txt,cls){ const s=document.createElement('span');s.className=cls;s.textContent=txt;this.out.appendChild(s);this.out.scrollTop=this.out.scrollHeight; }
+  write(t){ this._w(t,'out-normal'); }
+  writeError(t){ this._w('\n[ERRO] '+t+'\n','out-error'); }
+  writeInfo(t){ this._w(t,'out-info'); }
+  clear(){ this.out.innerHTML=''; this.resolvers=[]; this._wait(false); }
+  _wait(w){ this.inp.disabled=!w; this.inp.placeholder=w?'Digite e pressione Enter...':'Aguardando execução...'; if(w) this.inp.focus(); }
+  readLine(){ this._wait(true); return new Promise(r=>this.resolvers.push(r)); }
+  drain(){ this.resolvers.forEach(r=>r('')); this.resolvers=[]; this._wait(false); }
+}
+
+// ═══════════════ INTERPRETER ═══════════════
+class ReturnSignal { constructor(v){this.value=v;} }
+
+class Interpreter {
+  constructor(term){
+    this.term=term;
+    this.gEnv={};   // global variables
+    this.gTypes={};
+    this.gDims={};
+    this.callStack=[]; // [{env,types}] per function call
+    this.funcs={};   // user-defined functions/procedures
+    this.running=false;
+  }
+
+  stop(){ this.running=false; this.term.drain(); }
+
+  // Variable access (local scope takes priority over global)
+  getVar(name){ const k=name.toLowerCase(); for(let i=this.callStack.length-1;i>=0;i--){if(k in this.callStack[i].env)return this.callStack[i].env[k];} return this.gEnv[k]; }
+  setVar(name,val){ const k=name.toLowerCase(); for(let i=this.callStack.length-1;i>=0;i--){if(k in this.callStack[i].env){this.callStack[i].env[k]=val;return;}} this.gEnv[k]=val; }
+  hasVar(name){ const k=name.toLowerCase(); return this.callStack.some(s=>k in s.env)||k in this.gEnv; }
+  getType(name){ const k=name.toLowerCase(); for(let i=this.callStack.length-1;i>=0;i--){if(k in this.callStack[i].types)return this.callStack[i].types[k];} return this.gTypes[k]; }
+
+  async run(src){
+    this.running=true; this.gEnv={}; this.gTypes={}; this.gDims={}; this.callStack=[]; this.funcs={};
+    try {
+      const ast=new Parser(new Lexer(src).tokenize()).parseProgram();
+      // Register functions
+      for(const f of ast.funcs) this.funcs[f.name.toLowerCase()]=f;
+      await this.execProg(ast);
+      if(this.running) this.term.writeInfo('\n--- Fim da execução ---\n');
+    } catch(e){ if(this.running) this.term.writeError(e.message); }
+    finally { this.running=false; }
+  }
+
+  defVal(t){ return {inteiro:0,real:0,caractere:'',logico:false}[t]??0; }
+
+  makeVec(dims,et){
+    if(dims.length===1){const[lo,hi]=dims[0];return Array(hi-lo+1).fill(null).map(()=>this.defVal(et));}
+    const[lo,hi]=dims[0];return Array(hi-lo+1).fill(null).map(()=>this.makeVec(dims.slice(1),et));
+  }
+
+  async execProg(p){
+    for(const d of p.vars){
+      if(d instanceof VecDecl){
+        for(const n of d.names){const k=n.toLowerCase();this.gTypes[k]='vetor:'+d.elemType;this.gDims[k]=d.dims;this.gEnv[k]=this.makeVec(d.dims,d.elemType);}
+      } else {
+        for(const n of d.names){const k=n.toLowerCase();this.gTypes[k]=d.type;this.gEnv[k]=this.defVal(d.type);}
+      }
+    }
+    for(const s of p.body){if(!this.running)break;await this.execStmt(s);}
+  }
+
+  vecGet(name,idxs){
+    const k=name.toLowerCase(); const dims=this.gDims[k]; if(!dims)throw new Error(`"${name}" não é um vetor`);
+    let arr=this.getVar(name);
+    for(let i=0;i<idxs.length;i++){const idx=Math.round(idxs[i])-dims[i][0];if(idx<0||idx>=arr.length)throw new Error(`Índice fora dos limites em "${name}"`);arr=arr[idx];}
+    return arr;
+  }
+  vecSet(name,idxs,val){
+    const k=name.toLowerCase(); const dims=this.gDims[k]; if(!dims)throw new Error(`"${name}" não é um vetor`);
+    let arr=this.getVar(name);
+    for(let i=0;i<idxs.length-1;i++){const idx=Math.round(idxs[i])-dims[i][0];if(idx<0||idx>=arr.length)throw new Error(`Índice fora dos limites em "${name}"`);arr=arr[idx];}
+    const last=idxs.length-1; const idx=Math.round(idxs[last])-dims[last][0];
+    if(idx<0||idx>=arr.length)throw new Error(`Índice fora dos limites em "${name}"`);
+    arr[idx]=this.coerce(val,this.gTypes[k].replace('vetor:',''));
+  }
+
+  async callSub(subDecl, argExprs){
+    const localEnv={}, localTypes={};
+    // Initialize local variables declared inside the function
+    if(subDecl.localVars){
+      for(const d of subDecl.localVars){
+        if(d instanceof VarDecl){for(const n of d.names){const k=n.toLowerCase();localEnv[k]=this.defVal(d.type);localTypes[k]=d.type;}}
+      }
+    }
+    // Bind parameters (evaluate args in caller scope, before pushing new scope)
+    const argVals=[];
+    for(const ae of argExprs) argVals.push(await this.eval(ae));
+
+    for(let i=0;i<subDecl.params.length;i++){
+      const p=subDecl.params[i]; const k=p.name.toLowerCase();
+      localEnv[k]=this.coerce(argVals[i]??this.defVal(p.type),p.type);
+      localTypes[k]=p.type;
+    }
+    this.callStack.push({env:localEnv,types:localTypes});
+    let retVal=subDecl.returnType?this.defVal(subDecl.returnType):undefined;
+    try {
+      for(const s of subDecl.body){if(!this.running)break;await this.execStmt(s);}
+    } catch(e){
+      if(e instanceof ReturnSignal) retVal=e.value;
+      else throw e;
+    } finally {
+      // Write back by-ref params
+      for(let i=0;i<subDecl.params.length;i++){
+        const p=subDecl.params[i];
+        if(p.byRef&&i<argExprs.length&&argExprs[i] instanceof Var){
+          this.setVar(argExprs[i].name, localEnv[p.name.toLowerCase()]);
+        }
+      }
+      this.callStack.pop();
+    }
+    return retVal;
+  }
+
+  async execStmt(s){
+    if(!this.running||!s) return;
+
+    if(s instanceof Assign){
+      const v=await this.eval(s.expr); const k=s.name.toLowerCase();
+      if(s.idxs){ const idxs=await Promise.all(s.idxs.map(i=>this.eval(i))); this.vecSet(s.name,idxs,v); }
+      else { if(!this.hasVar(s.name))throw new Error(`Linha ${s.line}: Variável "${s.name}" não declarada`); this.setVar(s.name,this.coerce(v,this.getType(s.name))); }
+    }
+    else if(s instanceof Escreva){
+      let out='';
+      for(const item of s.items){
+        let raw=await this.eval(item.expr);
+        let v;
+        if(item.decimals!=null&&typeof raw==='number') v=raw.toFixed(item.decimals).replace('.',',');
+        else v=this.fmt(raw);
+        if(item.width!=null) v=String(v).padStart(item.width);
+        out+=v;
+      }
+      if(s.nl) out+='\n'; this.term.write(out);
+    }
+    else if(s instanceof Leia){
+      for(const lv of s.vars){
+        if(!this.running) break;
+        const raw=await this.term.readLine(); if(!this.running) break;
+        const k=lv.name.toLowerCase();
+        if(lv.idxs){ const idxs=await Promise.all(lv.idxs.map(i=>this.eval(i))); this.vecSet(lv.name,idxs,raw); }
+        else { this.setVar(lv.name,this.coerce(raw,this.getType(lv.name)||'caractere')); }
+      }
+    }
+    else if(s instanceof Se){
+      const c=await this.eval(s.cond); const branch=this.truthy(c)?s.then:s.els;
+      if(branch) for(const st of branch){if(!this.running)break;await this.execStmt(st);}
+    }
+    else if(s instanceof Enquanto){
+      while(this.running&&this.truthy(await this.eval(s.cond))) for(const st of s.body){if(!this.running)break;await this.execStmt(st);}
+    }
+    else if(s instanceof Para){
+      const k=s.vname.toLowerCase();
+      const from=await this.eval(s.from), to=await this.eval(s.to), step=await this.eval(s.step);
+      this.setVar(s.vname,from);
+      const cond=()=>step>=0?this.getVar(s.vname)<=to:this.getVar(s.vname)>=to;
+      while(this.running&&cond()){ for(const st of s.body){if(!this.running)break;await this.execStmt(st);} this.setVar(s.vname,this.getVar(s.vname)+step); }
+    }
+    else if(s instanceof Repita){
+      do { for(const st of s.body){if(!this.running)break;await this.execStmt(st);} }
+      while(this.running&&!this.truthy(await this.eval(s.cond)));
+    }
+    else if(s instanceof Escolha){
+      const v=await this.eval(s.expr); let matched=false;
+      for(const c of s.cases){
+        let hit=false;
+        for(const cv of c.vals){ if(cv.lo!==undefined){if(v>=cv.lo&&v<=cv.hi)hit=true;}else{if(v==cv.val||String(v)===String(cv.val))hit=true;} }
+        if(hit){matched=true;for(const st of c.body){if(!this.running)break;await this.execStmt(st);}break;}
+      }
+      if(!matched&&s.def) for(const st of s.def){if(!this.running)break;await this.execStmt(st);}
+    }
+    else if(s instanceof Retorne){
+      const v=s.expr?await this.eval(s.expr):undefined; throw new ReturnSignal(v);
+    }
+    else if(s instanceof CallStmt){
+      const n=s.name.toLowerCase();
+      if(n in this.funcs){ await this.callSub(this.funcs[n],s.args); }
+      else if(n==='limpatela'||n==='limpar') this.term.clear();
+    }
+  }
+
+  async eval(e){
+    if(!this.running) throw new Error('Execução interrompida');
+    if(e instanceof Num)  return e.v;
+    if(e instanceof Str)  return e.v;
+    if(e instanceof Bool) return e.v;
+    if(e instanceof Var){
+      if(!this.hasVar(e.name)) throw new Error(`Linha ${e.line}: Variável "${e.name}" não declarada`);
+      return this.getVar(e.name);
+    }
+    if(e instanceof IdxAcc){
+      const idxs=await Promise.all(e.idxs.map(i=>this.eval(i))); return this.vecGet(e.name,idxs);
+    }
+    if(e instanceof Unary){
+      const v=await this.eval(e.expr); if(e.op==='-')return -v; if(e.op==='nao')return !this.truthy(v);
+    }
+    if(e instanceof BinOp){ return this.binop(await this.eval(e.left),e.op,await this.eval(e.right)); }
+    if(e instanceof CallExpr){
+      const n=e.name.toLowerCase();
+      // user-defined function?
+      if(n in this.funcs){ return await this.callSub(this.funcs[n],e.args); }
+      // built-in
+      const args=await Promise.all(e.args.map(a=>this.eval(a)));
+      return this.builtin(n,args);
+    }
+    throw new Error('Expressão desconhecida');
+  }
+
+  binop(l,op,r){
+    switch(op){
+      case '+': return (typeof l==='string'||typeof r==='string')?String(l)+String(r):l+r;
+      case '-': return l-r; case '*': return l*r;
+      case '/': if(r===0)throw new Error('Divisão por zero'); return l/r;
+      case 'div': return Math.trunc(l/r);
+      case 'mod': return ((l%r)+Math.abs(r))%Math.abs(r);
+      case '^': return Math.pow(l,r);
+      case '=': return typeof l===typeof r?l===r:String(l)===String(r);
+      case '<>': return typeof l===typeof r?l!==r:String(l)!==String(r);
+      case '<': return l<r; case '>': return l>r; case '<=': return l<=r; case '>=': return l>=r;
+      case 'e': return this.truthy(l)&&this.truthy(r);
+      case 'ou': return this.truthy(l)||this.truthy(r);
+    }
+  }
+
+  builtin(name,args){
+    switch(name){
+      case 'abs':    return Math.abs(args[0]);
+      case 'int':    return Math.trunc(args[0]);
+      case 'sqrt': case 'raizq': return Math.sqrt(args[0]);
+      case 'exp':    return Math.pow(args[0],args[1]??Math.E);
+      case 'sen':    return Math.sin(args[0]*Math.PI/180);
+      case 'cos':    return Math.cos(args[0]*Math.PI/180);
+      case 'tan':    return Math.tan(args[0]*Math.PI/180);
+      case 'arcsen': return Math.asin(args[0])*180/Math.PI;
+      case 'arccos': return Math.acos(args[0])*180/Math.PI;
+      case 'arctan': return Math.atan(args[0])*180/Math.PI;
+      case 'log':    return Math.log10(args[0]);
+      case 'ln': case 'logn': return Math.log(args[0]);
+      case 'pi':     return Math.PI;
+      case 'rand':   return Math.random();
+      case 'randi':  return Math.floor(Math.random()*args[0]);
+      case 'compr':  return String(args[0]).length;
+      case 'copia':  return String(args[0]).substr(args[1]-1,args[2]);
+      case 'concat': return String(args[0])+String(args[1]);
+      case 'maiusc': return String(args[0]).toUpperCase();
+      case 'minusc': return String(args[0]).toLowerCase();
+      case 'pos': case 'posicao': { const i=String(args[1]).indexOf(String(args[0])); return i<0?0:i+1; }
+      case 'asc':    return String(args[0]).charCodeAt(0)||0;
+      case 'carac':  return String.fromCharCode(args[0]);
+      case 'real_int': case 'int_real': return Math.trunc(args[0]);
+      case 'caracnum': return parseFloat(String(args[0]).replace(',','.'))||0;
+      case 'numcarac': case 'numpcarac': return String(args[0]);
+      case 'min': case 'minimo': return Math.min(...args);
+      case 'max': case 'maximo': return Math.max(...args);
+      default: throw new Error(`Função desconhecida: "${name}"`);
+    }
+  }
+
+  coerce(v,t){
+    switch(t){
+      case 'inteiro': { const n=parseInt(String(v),10); return isNaN(n)?0:n; }
+      case 'real':    { const n=parseFloat(String(v).replace(',','.')); return isNaN(n)?0:n; }
+      case 'logico':  { if(typeof v==='boolean')return v; const s=String(v).toLowerCase(); return s==='verdadeiro'||s==='v'||s==='true'||s==='1'; }
+      case 'caractere': return String(v);
+      default: return v;
+    }
+  }
+
+  fmt(v){
+    if(typeof v==='boolean') return v?'VERDADEIRO':'FALSO';
+    if(typeof v==='number'){ if(Number.isInteger(v))return String(v); return parseFloat(v.toFixed(4)).toString().replace('.',','); }
+    return String(v);
+  }
+
+  truthy(v){
+    if(typeof v==='boolean') return v;
+    if(typeof v==='number')  return v!==0;
+    if(typeof v==='string')  return v!==''&&v.toLowerCase()!=='falso';
+    return Boolean(v);
+  }
+}
+
+// ═══════════════ CODEMIRROR MODE ═══════════════
+CodeMirror.defineMode('visualg',()=>{
+  const kws=new Set(['algoritmo','var','inicio','fimalgoritmo','se','entao','senao','fimse','enquanto','faca','faça','fimenquanto','para','de','ate','até','ate_que','passo','fimpara','repita','escolha','caso','fimescolha','contrario','contrário','funcao','função','procedimento','retorne','fimfuncao','fimfunção','fimprocedimento','e','ou','nao','não','div','mod']);
+  const types=new Set(['inteiro','real','caractere','logico','lógico','vetor']);
+  const bltns=new Set(['abs','int','sqrt','raizq','exp','compr','copia','concat','maiusc','minusc','pos','asc','carac','rand','randi','sen','cos','tan','log','logn','ln','pi','arcsen','arccos','arctan','real_int','int_real','caracnum','numcarac','min','max','minimo','maximo']);
+  const atoms=new Set(['verdadeiro','falso','escreva','escreval','leia']);
+  return {
+    token(stream){
+      if(stream.eatSpace()) return null;
+      if(stream.match(/^\/\/.*/)) return 'comment';
+      if(stream.match('{')){ while(!stream.eol()&&!stream.match('}',true)) stream.next(); return 'comment'; }
+      if(stream.match('"')){ while(!stream.eol()&&stream.peek()!=='"') stream.next(); if(!stream.eol()) stream.next(); return 'string'; }
+      if(stream.match(/^[0-9]+([,\.][0-9]+)?/)) return 'number';
+      if(stream.match(/^(<-|<>|<=|>=|\.\.|[<>=+\-*\/^[\]()])/)) return 'operator';
+      if(stream.match(/^[a-zA-ZÀ-ÿ_][a-zA-ZÀ-ÿ0-9_]*/)){
+        const w=stream.current().toLowerCase();
+        if(kws.has(w))   return 'keyword';
+        if(types.has(w)) return 'type';
+        if(bltns.has(w)) return 'builtin';
+        if(atoms.has(w)) return 'atom';
+        return 'variable';
+      }
+      stream.next(); return null;
+    }
+  };
+});
+
+// ═══════════════ APP ═══════════════
+const DEFAULT=`algoritmo "SeuAlgoritmo"
+// Função :
+// Autor :
+// Data :
+var
+
+inicio
+
+fimalgoritmo`;
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+  .CodeMirror{background:#0d1117!important;color:#c9d1d9!important;}
+  .CodeMirror-gutters{background:#0d1117!important;border-right:1px solid #21262d!important;}
+  .CodeMirror-linenumber{color:#484f58!important;}
+  .CodeMirror-cursor{border-left:2px solid #c9d1d9!important;}
+  .CodeMirror-selected{background:#1f3a5a!important;}
+  .CodeMirror-activeline-background{background:#161b22!important;}
+</style>`);
+
+const editor=CodeMirror.fromTextArea(document.getElementById('editor'),{
+  mode:'visualg',lineNumbers:true,indentUnit:3,tabSize:3,
+  indentWithTabs:false,lineWrapping:false,autofocus:true,
+  extraKeys:{'F9':()=>runCode(),'Tab':cm=>cm.replaceSelection('   ')}
+});
+editor.setValue(DEFAULT);
+editor.setCursor({line:7,ch:3});
+
+const outEl=document.getElementById('console-output');
+const inEl=document.getElementById('console-input');
+const btnRun=document.getElementById('btn-run');
+const btnStop=document.getElementById('btn-stop');
+const statusEl=document.getElementById('status-msg');
+const term=new Terminal(outEl,inEl);
+const interp=new Interpreter(term);
+btnStop.disabled=true;
+
+async function runCode(){
+  if(interp.running) return;
+  term.clear(); btnRun.disabled=true; btnStop.disabled=false;
+  statusEl.textContent='Executando...'; statusEl.className='run';
+  await interp.run(editor.getValue());
+  btnRun.disabled=false; btnStop.disabled=true;
+  statusEl.textContent='Pronto'; statusEl.className='';
+}
+
+btnRun.addEventListener('click',runCode);
+btnStop.addEventListener('click',()=>{
+  interp.stop(); btnRun.disabled=false; btnStop.disabled=true;
+  statusEl.textContent='Execução interrompida'; statusEl.className='';
+  term.writeInfo('\n--- Execução interrompida ---\n');
+});
+document.getElementById('btn-clear').addEventListener('click',()=>term.clear());
+document.getElementById('btn-new').addEventListener('click',()=>{
+  if(confirm('Criar novo arquivo? O conteúdo atual será perdido.')) editor.setValue(DEFAULT);
+});
+document.getElementById('btn-open').addEventListener('click',()=>document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>editor.setValue(ev.target.result);
+  r.readAsText(f,'windows-1252');
+  e.target.value='';
+});
+document.getElementById('btn-save').addEventListener('click',()=>{
+  const b=new Blob([editor.getValue()],{type:'text/plain'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='algoritmo.alg';a.click();
+});
+</script>
+</body>
+</html>
