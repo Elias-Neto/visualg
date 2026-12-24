@@ -852,7 +852,15 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 const editor=CodeMirror.fromTextArea(document.getElementById('editor'),{
   mode:'visualg',lineNumbers:true,indentUnit:3,tabSize:3,
   indentWithTabs:false,lineWrapping:false,autofocus:true,
-  extraKeys:{'F9':()=>runCode(),'Tab':cm=>cm.replaceSelection('   ')}
+  extraKeys:{
+    'F9':()=>runCode(),
+    // Tab: indenta as linhas selecionadas; sem seleção, avança até a próxima parada
+    'Tab':cm=>{
+      if(cm.somethingSelected()) return cm.execCommand('indentMore');
+      cm.execCommand('insertSoftTab');
+    },
+    'Shift-Tab':cm=>cm.execCommand('indentLess')
+  }
 });
 editor.setValue(DEFAULT);
 editor.setCursor({line:7,ch:3});
