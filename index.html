@@ -5,50 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VisualG</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <script>document.documentElement.dataset.theme=localStorage.getItem('tema')||'dracula';</script>
   <style>
+    /* Temas: padrão e Dracula */
+    :root { --c1:#1a1a2e; --c2:#e0e0e0; --c3:#16213e; --c4:#0f3460; --c5:#e94560; --c6:#1a4a7a; --c7:#1a5c2a; --c8:#2a7a3a; --c9:#90ee90; --c10:#2a7a3a; --c11:#5c1a1a; --c12:#7a2a2a; --c13:#ffaaaa; --c14:#7a2a2a; --c15:#7090b0; --c16:#0d1117; --c17:#c9d1d9; --c18:#ff7b72; --c19:#79c0ff; --c20:#d2a8ff; --c21:#ffa657; --c22:#a5d6ff; --c23:#79c0ff; --c24:#8b949e; --c25:#21262d; --c26:#484f58; --c27:#1f3a5a; --c28:#161b22; --c29:#7ee787; --c30:#ff7b72; --c31:#ffa657; }
+    :root[data-theme="dracula"] { --c1:#282a36; --c2:#f8f8f2; --c3:#21222c; --c4:#44475a; --c5:#bd93f9; --c6:#6272a4; --c7:#50fa7b; --c8:#50fa7b; --c9:#282a36; --c10:#69ff94; --c11:#ff5555; --c12:#ff5555; --c13:#282a36; --c14:#ff6e6e; --c15:#6272a4; --c16:#282a36; --c17:#f8f8f2; --c18:#ff79c6; --c19:#8be9fd; --c20:#50fa7b; --c21:#50fa7b; --c22:#f1fa8c; --c23:#bd93f9; --c24:#6272a4; --c25:#44475a; --c26:#6272a4; --c27:#44475a; --c28:#343746; --c29:#50fa7b; --c30:#ff5555; --c31:#ffb86c; }
+    #theme-select { margin-left:6px; }
+    #toolbar > * { white-space:nowrap; flex-shrink:0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Consolas','Courier New',monospace; background:#1a1a2e; color:#e0e0e0; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
-    #toolbar { background:#16213e; padding:6px 12px; display:flex; gap:6px; align-items:center; border-bottom:2px solid #0f3460; flex-shrink:0; }
-    .app-title { color:#e94560; font-weight:bold; font-size:15px; margin-right:6px; letter-spacing:1px; }
-    .sep { color:#0f3460; margin:0 2px; }
-    .btn { background:#0f3460; color:#e0e0e0; border:1px solid #1a4a7a; padding:5px 12px; border-radius:4px; cursor:pointer; font-size:13px; font-family:inherit; }
-    .btn:hover { background:#1a4a7a; }
+    body { font-family: 'Consolas','Courier New',monospace; background:var(--c1); color:var(--c2); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    #toolbar { background:var(--c3); padding:6px 12px; display:flex; gap:6px; align-items:center; border-bottom:2px solid var(--c4); flex-shrink:0; }
+    .app-title { color:var(--c5); font-weight:bold; font-size:15px; margin-right:6px; letter-spacing:1px; }
+    .sep { color:var(--c4); margin:0 2px; }
+    .btn { background:var(--c4); color:var(--c2); border:1px solid var(--c6); padding:5px 12px; border-radius:4px; cursor:pointer; font-size:13px; font-family:inherit; }
+    .btn:hover { background:var(--c6); }
     .btn:disabled { opacity:.4; cursor:default; }
-    .btn-run  { background:#1a5c2a; border-color:#2a7a3a; color:#90ee90; font-weight:bold; }
-    .btn-run:hover  { background:#2a7a3a; }
-    .btn-stop { background:#5c1a1a; border-color:#7a2a2a; color:#ffaaaa; }
-    .btn-stop:hover { background:#7a2a2a; }
+    .btn-run  { background:var(--c7); border-color:var(--c8); color:var(--c9); font-weight:bold; }
+    .btn-run:hover  { background:var(--c10); }
+    .btn-stop { background:var(--c11); border-color:var(--c12); color:var(--c13); }
+    .btn-stop:hover { background:var(--c14); }
     #main { display:flex; flex:1; overflow:hidden; }
-    #editor-pane { flex:1; display:flex; flex-direction:column; border-right:2px solid #0f3460; min-width:0; }
-    .pane-label { background:#16213e; padding:3px 10px; font-size:11px; color:#7090b0; border-bottom:1px solid #0f3460; flex-shrink:0; }
-    .CodeMirror { flex:1; height:100%; font-size:14px; font-family:'Consolas','Courier New',monospace; background:#0d1117; color:#c9d1d9; }
+    #editor-pane { flex:1; display:flex; flex-direction:column; border-right:2px solid var(--c4); min-width:0; }
+    .pane-label { background:var(--c3); padding:3px 10px; font-size:11px; color:var(--c15); border-bottom:1px solid var(--c4); flex-shrink:0; }
+    .CodeMirror { flex:1; height:100%; font-size:14px; font-family:'Consolas','Courier New',monospace; background:var(--c16); color:var(--c17); }
     .CodeMirror-scroll { height:100%; }
-    .cm-keyword  { color:#ff7b72!important; font-weight:bold; }
-    .cm-type     { color:#79c0ff!important; }
-    .cm-builtin  { color:#d2a8ff!important; }
-    .cm-atom     { color:#ffa657!important; }
-    .cm-string   { color:#a5d6ff!important; }
-    .cm-number   { color:#79c0ff!important; }
-    .cm-comment  { color:#8b949e!important; font-style:italic; }
-    .cm-variable { color:#c9d1d9!important; }
-    .cm-operator { color:#ff7b72!important; }
-    .CodeMirror-gutters { background:#0d1117; border-right:1px solid #21262d; }
-    .CodeMirror-linenumber { color:#484f58; }
-    .CodeMirror-cursor { border-left:2px solid #c9d1d9; }
-    .CodeMirror-selected { background:#1f3a5a!important; }
-    .CodeMirror-activeline-background { background:#161b22; }
+    .cm-keyword  { color:var(--c18)!important; font-weight:bold; }
+    .cm-type     { color:var(--c19)!important; }
+    .cm-builtin  { color:var(--c20)!important; }
+    .cm-atom     { color:var(--c21)!important; }
+    .cm-string   { color:var(--c22)!important; }
+    .cm-number   { color:var(--c23)!important; }
+    .cm-comment  { color:var(--c24)!important; font-style:italic; }
+    .cm-variable { color:var(--c17)!important; }
+    .cm-operator { color:var(--c18)!important; }
+    .CodeMirror-gutters { background:var(--c16); border-right:1px solid var(--c25); }
+    .CodeMirror-linenumber { color:var(--c26); }
+    .CodeMirror-cursor { border-left:2px solid var(--c17); }
+    .CodeMirror-selected { background:var(--c27)!important; }
+    .CodeMirror-activeline-background { background:var(--c28); }
     #console-pane { width:44%; display:flex; flex-direction:column; min-width:300px; }
-    #console-output { flex:1; background:#0d1117; color:#c9d1d9; font-size:14px; padding:10px 12px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
-    .out-normal { color:#c9d1d9; }
-    .out-input  { color:#7ee787; }
-    .out-error  { color:#ff7b72; }
-    .out-info   { color:#8b949e; font-style:italic; }
-    #input-area { display:flex; align-items:center; background:#161b22; border-top:1px solid #21262d; padding:6px 10px; flex-shrink:0; }
-    #input-prompt { color:#7ee787; margin-right:8px; font-size:16px; font-weight:bold; }
-    #console-input { flex:1; background:transparent; border:none; color:#7ee787; font-family:'Consolas','Courier New',monospace; font-size:14px; outline:none; }
-    #console-input::placeholder { color:#484f58; }
-    #status-bar { background:#16213e; padding:3px 12px; font-size:11px; color:#7090b0; border-top:1px solid #0f3460; display:flex; justify-content:space-between; flex-shrink:0; }
-    #status-msg.run { color:#ffa657; }
+    #console-output { flex:1; background:var(--c16); color:var(--c17); font-size:14px; padding:10px 12px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
+    .out-normal { color:var(--c17); }
+    .out-input  { color:var(--c29); }
+    .out-error  { color:var(--c30); }
+    .out-info   { color:var(--c24); font-style:italic; }
+    #input-area { display:flex; align-items:center; background:var(--c28); border-top:1px solid var(--c25); padding:6px 10px; flex-shrink:0; }
+    #input-prompt { color:var(--c29); margin-right:8px; font-size:16px; font-weight:bold; }
+    #console-input { flex:1; background:transparent; border:none; color:var(--c29); font-family:'Consolas','Courier New',monospace; font-size:14px; outline:none; }
+    #console-input::placeholder { color:var(--c26); }
+    #status-bar { background:var(--c3); padding:3px 12px; font-size:11px; color:var(--c15); border-top:1px solid var(--c4); display:flex; justify-content:space-between; flex-shrink:0; }
+    #status-msg.run { color:var(--c31); }
     input[type=file] { display:none; }
   </style>
 </head>
@@ -64,6 +70,10 @@
   <button class="btn" id="btn-save">Salvar .alg</button>
   <span class="sep">|</span>
   <button class="btn" id="btn-clear">Limpar Console</button>
+  <select class="btn" id="theme-select" title="Tema">
+    <option value="dracula">Tema: Dracula</option>
+    <option value="padrao">Tema: Padrão</option>
+  </select>
   <input type="file" id="file-input" accept=".alg,.txt">
 </div>
 <div id="main">
@@ -839,12 +849,12 @@ inicio
 fimalgoritmo`;
 
 document.head.insertAdjacentHTML('beforeend',`<style>
-  .CodeMirror{background:#0d1117!important;color:#c9d1d9!important;}
-  .CodeMirror-gutters{background:#0d1117!important;border-right:1px solid #21262d!important;}
-  .CodeMirror-linenumber{color:#484f58!important;}
-  .CodeMirror-cursor{border-left:2px solid #c9d1d9!important;}
-  .CodeMirror-selected{background:#1f3a5a!important;}
-  .CodeMirror-activeline-background{background:#161b22!important;}
+  .CodeMirror{background:var(--c16)!important;color:var(--c17)!important;}
+  .CodeMirror-gutters{background:var(--c16)!important;border-right:1px solid var(--c25)!important;}
+  .CodeMirror-linenumber{color:var(--c26)!important;}
+  .CodeMirror-cursor{border-left:2px solid var(--c17)!important;}
+  .CodeMirror-selected{background:var(--c27)!important;}
+  .CodeMirror-activeline-background{background:var(--c28)!important;}
 </style>`);
 
 const editor=CodeMirror.fromTextArea(document.getElementById('editor'),{
@@ -860,6 +870,14 @@ const editor=CodeMirror.fromTextArea(document.getElementById('editor'),{
     'Shift-Tab':cm=>cm.execCommand('indentLess')
   }
 });
+const themeSel=document.getElementById('theme-select');
+themeSel.value=document.documentElement.dataset.theme;
+themeSel.addEventListener('change',()=>{
+  document.documentElement.dataset.theme=themeSel.value;
+  localStorage.setItem('tema',themeSel.value);
+  editor.focus();
+});
+
 editor.setValue(DEFAULT);
 editor.setCursor({line:5,ch:3});
 
