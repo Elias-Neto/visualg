@@ -13,7 +13,10 @@
     #theme-select { margin-left:6px; }
     #toolbar > * { white-space:nowrap; flex-shrink:0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Consolas','Courier New',monospace; background:var(--c1); color:var(--c2); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    body { font-family: 'Consolas','Courier New',monospace; background:var(--c1); color:var(--c2); height:100vh; display:flex; flex-direction:column; overflow-x:auto; overflow-y:hidden; }
+    /* Folga dos dois lados: permite rolar a tela para a esquerda ou direita (enquadramento no OBS) */
+    #toolbar, #main, #status-bar { width:100vw; margin-left:50vw; }
+    body::after { content:''; position:absolute; top:0; left:0; width:200vw; height:1px; }
     #toolbar { background:var(--c3); padding:6px 12px; display:flex; gap:6px; align-items:center; border-bottom:2px solid var(--c4); flex-shrink:0; }
     .app-title { color:var(--c5); font-weight:bold; font-size:15px; margin-right:6px; letter-spacing:1px; }
     .sep { color:var(--c4); margin:0 2px; }
@@ -56,6 +59,28 @@
     #status-bar { background:var(--c3); padding:3px 12px; font-size:11px; color:var(--c15); border-top:1px solid var(--c4); display:flex; justify-content:space-between; flex-shrink:0; }
     #status-msg.run { color:var(--c31); }
     input[type=file] { display:none; }
+    /* Quadro (Excalidraw): janela flutuante */
+    #board-win { position:fixed; left:45vw; top:60px; width:50vw; height:65vh; min-width:320px; min-height:240px; z-index:1000; display:flex; flex-direction:column; background:var(--c3); border:1px solid var(--c6); border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,.5); overflow:hidden; }
+    #board-win[hidden] { display:none; }
+    #board-bar { display:flex; align-items:center; gap:4px; padding:7px 14px; font-size:12px; cursor:move; user-select:none; touch-action:none; flex-shrink:0; }
+    #board-bar span { flex:1; white-space:nowrap; overflow:hidden; }
+    #board-bar .btn { padding:1px 9px; cursor:pointer; }
+    #board { flex:1; min-height:0; }
+    #board-win.max { left:0!important; top:0!important; width:100vw!important; height:100vh!important; border-radius:0; }
+    #board-win.min { left:12px!important; top:auto!important; bottom:28px; width:320px!important; height:auto!important; min-height:0; }
+    #board-win.min #board { display:none; }
+    /* Alças de redimensionar: bordas (n, s, l, o) e cantos */
+    .alca { position:absolute; z-index:10; touch-action:none; }
+    .alca[data-d="n"], .alca[data-d="s"] { left:14px; right:14px; height:6px; cursor:ns-resize; }
+    .alca[data-d="l"], .alca[data-d="o"] { top:14px; bottom:14px; width:6px; cursor:ew-resize; }
+    .alca[data-d*="n"] { top:0; }
+    .alca[data-d*="s"] { bottom:0; }
+    .alca[data-d*="o"] { left:0; }
+    .alca[data-d*="l"] { right:0; }
+    .alca[data-d="no"], .alca[data-d="nl"], .alca[data-d="so"], .alca[data-d="sl"] { width:12px; height:12px; }
+    .alca[data-d="no"], .alca[data-d="sl"] { cursor:nwse-resize; }
+    .alca[data-d="nl"], .alca[data-d="so"] { cursor:nesw-resize; }
+    #board-win.max .alca, #board-win.min .alca { display:none; }
   </style>
 </head>
 <body>
@@ -70,6 +95,7 @@
   <button class="btn" id="btn-save">Salvar .alg</button>
   <span class="sep">|</span>
   <button class="btn" id="btn-clear">Limpar Console</button>
+  <button class="btn" id="btn-board">Quadro</button>
   <select class="btn" id="theme-select" title="Tema">
     <option value="dracula">Tema: Dracula</option>
     <option value="padrao">Tema: Padrão</option>
@@ -89,6 +115,17 @@
       <input type="text" id="console-input" placeholder="Aguardando execução..." autocomplete="off" spellcheck="false" disabled>
     </div>
   </div>
+</div>
+<div id="board-win" hidden>
+  <div id="board-bar">
+    <span>Quadro</span>
+    <button class="btn" id="board-min" title="Minimizar">&#8211;</button>
+    <button class="btn" id="board-max" title="Maximizar">&#9633;</button>
+    <button class="btn" id="board-close" title="Fechar">&#215;</button>
+  </div>
+  <div id="board"></div>
+  <div class="alca" data-d="n"></div><div class="alca" data-d="s"></div><div class="alca" data-d="l"></div><div class="alca" data-d="o"></div>
+  <div class="alca" data-d="no"></div><div class="alca" data-d="nl"></div><div class="alca" data-d="so"></div><div class="alca" data-d="sl"></div>
 </div>
 <div id="status-bar">
   <span id="status-msg" hidden></span>
@@ -921,6 +958,122 @@ document.getElementById('btn-save').addEventListener('click',()=>{
   const b=new Blob([editor.getValue()],{type:'text/plain'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='algoritmo.alg';a.click();
 });
+
+// Abre com o app centralizado, deixando folga para rolar para os dois lados
+const centralizar=()=>window.scrollTo(window.innerWidth/2,0);
+window.addEventListener('load',centralizar);
+window.addEventListener('resize',centralizar);
+</script>
+<script type="importmap">
+{"imports":{
+  "react":"https://esm.sh/react@19.0.0",
+  "react/jsx-runtime":"https://esm.sh/react@19.0.0/jsx-runtime",
+  "react-dom":"https://esm.sh/react-dom@19.0.0"
+}}
+</script>
+<script type="module">
+// Quadro: o Excalidraw só é baixado na primeira vez que o quadro é aberto
+const EXCALIDRAW='https://esm.sh/@excalidraw/excalidraw@0.18.0';
+const btn=document.getElementById('btn-board');
+const janela=document.getElementById('board-win');
+const barra=document.getElementById('board-bar');
+const alvo=document.getElementById('board');
+const tema=document.getElementById('theme-select');
+let montado=false;
+let api=null;
+
+async function montar(){
+  montado=true;
+  alvo.textContent='Carregando quadro...';
+  try{
+    window.EXCALIDRAW_ASSET_PATH=EXCALIDRAW+'/dist/prod/';
+    const css=document.createElement('link');
+    css.rel='stylesheet'; css.href=EXCALIDRAW+'/dist/prod/index.css';
+    document.head.appendChild(css);
+    const [React,ReactDOM,lib]=await Promise.all([
+      import('react'),
+      import('https://esm.sh/react-dom@19.0.0/client?external=react'),
+      import(EXCALIDRAW+'?external=react,react-dom')
+    ]);
+    alvo.textContent='';
+    const root=ReactDOM.createRoot(alvo);
+    const desenhar=()=>root.render(React.createElement(lib.Excalidraw,{
+      excalidrawAPI:a=>{ api=a; },
+      langCode:'pt-BR',
+      theme:'dark',
+      initialData:{appState:{currentItemStrokeColor:'#e03131'}}
+    }));
+    tema.addEventListener('change',desenhar);
+    desenhar();
+  }catch(e){
+    console.error(e);
+    montado=false;
+    alvo.textContent='Não foi possível carregar o quadro. Verifique a internet e abra de novo.';
+  }
+}
+
+// O Excalidraw precisa saber quando a janela muda de lugar, senão o traço sai deslocado
+const atualizar=()=>requestAnimationFrame(()=>api&&api.refresh());
+
+function abrir(){
+  janela.hidden=false;
+  janela.classList.remove('min');
+  if(!montado) montar();
+  atualizar();
+}
+btn.addEventListener('click',abrir);
+document.getElementById('board-close').addEventListener('click',()=>{ janela.hidden=true; });
+document.getElementById('board-min').addEventListener('click',()=>{
+  janela.classList.remove('max');
+  janela.classList.toggle('min');
+  atualizar();
+});
+const maximizar=()=>{
+  janela.classList.remove('min');
+  janela.classList.toggle('max');
+  atualizar();
+};
+document.getElementById('board-max').addEventListener('click',maximizar);
+barra.addEventListener('dblclick',e=>{ if(!e.target.closest('button')) maximizar(); });
+
+// Arrastar pela barra de título
+barra.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button')||janela.matches('.max,.min')) return;
+  const dx=e.clientX-janela.offsetLeft, dy=e.clientY-janela.offsetTop;
+  barra.setPointerCapture(e.pointerId);
+  const mover=ev=>{
+    // mantém a barra sempre alcançável
+    janela.style.left=Math.min(Math.max(ev.clientX-dx,80-janela.offsetWidth),window.innerWidth-80)+'px';
+    janela.style.top=Math.min(Math.max(ev.clientY-dy,0),window.innerHeight-30)+'px';
+  };
+  barra.addEventListener('pointermove',mover);
+  barra.addEventListener('lostpointercapture',()=>{
+    barra.removeEventListener('pointermove',mover);
+    atualizar();
+  },{once:true});
+});
+// Redimensionar pelas bordas e cantos
+janela.querySelectorAll('.alca').forEach(alca=>alca.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const d=alca.dataset.d, ini=janela.getBoundingClientRect(), x=e.clientX, y=e.clientY;
+  const limitar=(v,min,max)=>Math.min(Math.max(v,min),max);
+  alca.setPointerCapture(e.pointerId);
+  const mover=ev=>{
+    let {left,top,right,bottom}=ini;
+    // o lado oposto ao puxado fica parado; mínimo de 320x240
+    if(d.includes('o')) left=limitar(left+ev.clientX-x,0,right-320);
+    if(d.includes('l')) right=limitar(right+ev.clientX-x,left+320,window.innerWidth);
+    if(d.includes('n')) top=limitar(top+ev.clientY-y,0,bottom-240);
+    if(d.includes('s')) bottom=limitar(bottom+ev.clientY-y,top+240,window.innerHeight);
+    Object.assign(janela.style,{left:left+'px',top:top+'px',width:right-left+'px',height:bottom-top+'px'});
+  };
+  alca.addEventListener('pointermove',mover);
+  alca.addEventListener('lostpointercapture',()=>{
+    alca.removeEventListener('pointermove',mover);
+    atualizar();
+  },{once:true});
+}));
+new ResizeObserver(atualizar).observe(janela);
 </script>
 </body>
 </html>
