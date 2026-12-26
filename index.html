@@ -744,7 +744,7 @@ class Interpreter {
       case '-': return l-r; case '*': return l*r;
       case '/': if(r===0)throw new Error('Divisão por zero'); return l/r;
       case 'div': return Math.trunc(l/r);
-      case 'mod': return ((l%r)+Math.abs(r))%Math.abs(r);
+      case 'mod': case '%': return ((l%r)+Math.abs(r))%Math.abs(r);
       case '^': return Math.pow(l,r);
       case '=': return typeof l===typeof r?l===r:String(l)===String(r);
       case '<>': return typeof l===typeof r?l!==r:String(l)!==String(r);
