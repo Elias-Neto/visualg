@@ -67,7 +67,7 @@
     #board-bar .btn { padding:1px 9px; cursor:pointer; }
     #board { flex:1; min-height:0; }
     #board-win.max { left:0!important; top:0!important; width:100vw!important; height:100vh!important; border-radius:0; }
-    #board-win.min { left:12px!important; top:auto!important; bottom:28px; width:320px!important; height:auto!important; min-height:0; }
+    #board-win.min { left:var(--min-x,12px)!important; top:var(--min-y,auto)!important; bottom:var(--min-b,28px); width:320px!important; height:auto!important; min-height:0; }
     #board-win.min #board { display:none; }
     /* Alças de redimensionar: bordas (n, s, l, o) e cantos */
     .alca { position:absolute; z-index:10; touch-action:none; }
@@ -1038,13 +1038,20 @@ barra.addEventListener('dblclick',e=>{ if(!e.target.closest('button')) maximizar
 
 // Arrastar pela barra de título
 barra.addEventListener('pointerdown',e=>{
-  if(e.target.closest('button')||janela.matches('.max,.min')) return;
+  if(e.target.closest('button')||janela.matches('.max')) return;
   const dx=e.clientX-janela.offsetLeft, dy=e.clientY-janela.offsetTop;
   barra.setPointerCapture(e.pointerId);
+  // minimizada guarda a própria posição, para restaurar a janela onde ela estava
+  const min=janela.matches('.min');
   const mover=ev=>{
     // mantém a barra sempre alcançável
-    janela.style.left=Math.min(Math.max(ev.clientX-dx,80-janela.offsetWidth),window.innerWidth-80)+'px';
-    janela.style.top=Math.min(Math.max(ev.clientY-dy,0),window.innerHeight-30)+'px';
+    const x=Math.min(Math.max(ev.clientX-dx,80-janela.offsetWidth),window.innerWidth-80)+'px';
+    const y=Math.min(Math.max(ev.clientY-dy,0),window.innerHeight-30)+'px';
+    if(min){
+      janela.style.setProperty('--min-x',x);
+      janela.style.setProperty('--min-y',y);
+      janela.style.setProperty('--min-b','auto');
+    }else Object.assign(janela.style,{left:x,top:y});
   };
   barra.addEventListener('pointermove',mover);
   barra.addEventListener('lostpointercapture',()=>{
